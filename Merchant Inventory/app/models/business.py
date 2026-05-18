@@ -1,8 +1,8 @@
 """ORM 模型"""
 from sqlalchemy import Column, Integer, String, DateTime
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
-# 从 core.config 导入 Base
 from app.core import Base
 
 
@@ -20,9 +20,8 @@ class Business(Base):
     create_time = Column(DateTime, server_default=func.now(), index=True)
     update_time = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
-class Items(Base):
-    """型号物品表"""
-    __tablename__ = "items"
-    Items_id = Column(Integer, primary_key=True, autoincrement=True)
-    Items_name = Column(String(100), nullable=False)
+    # 关联关系：一个商家有多个库存记录
+    inventories = relationship("Inventory", back_populates="business", cascade="all, delete-orphan")
+
+
 

@@ -13,9 +13,10 @@ from app.api import router
 
 # 初始化日志
 logger = setup_logging(debug=settings.DEBUG, level=settings.LOG_LEVEL)
-
+"""初始化日志信息"""
 
 @asynccontextmanager
+# 将异步生成器函数转换为异步上下文管理器。
 async def lifespan(app: FastAPI):
     logger.info(" 应用启动中...")
     await init_db()
@@ -37,10 +38,9 @@ app = FastAPI(
 # ============================================================
 # 全局异常处理
 # ============================================================
-
+"""异常处理器装饰器"""
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    """兜底：所有未捕获异常 → 500 统一格式"""
     logger.exception(f"未捕获异常: {exc}")
     return JSONResponse(
         status_code=500,
@@ -67,7 +67,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 
 # ============================================================
-# 中间件：请求日志
+# 中间件：请求日志，记录日志、认证、 CORS、计时等
 # ============================================================
 
 @app.middleware("http")
@@ -77,6 +77,7 @@ async def log_requests(request: Request, call_next):
     response = await call_next(request)
     duration = time.time() - start
     logger.info(f"{request.method} {request.url.path} → {response.status_code} ({duration:.3f}s)")
+# {request.method}请求方法{request.url.path}请求路径 {response.status_code}响应码 {duration:.3f}s耗时
     return response
 
 

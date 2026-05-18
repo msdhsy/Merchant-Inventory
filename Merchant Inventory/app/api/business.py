@@ -1,4 +1,5 @@
 """商家路由"""
+import logging
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,12 +13,15 @@ from app.crud import (
     delete_business,
 )
 
+logger = logging.getLogger("app")
+
 router = APIRouter(prefix="/api/v1/business", tags=["商家管理"])
 
 
 @router.get("", response_model=Response[list[BusinessOut]], summary="获取全部商家")
 async def list_businesses(db: AsyncSession = Depends(get_db)):
     businesses = await get_all_business(db)
+    logger.info(f"查询商家列表，共 {len(businesses)} 条")
     return Response.ok(data=businesses)
 
 
@@ -25,6 +29,7 @@ async def list_businesses(db: AsyncSession = Depends(get_db)):
 async def get_single_business(business_id: int, db: AsyncSession = Depends(get_db)):
     business = await get_business(db, business_id)
     if not business:
+        logger.warning(f"查询商家失败: id={business_id} 不存在")
         raise HTTPException(status_code=404, detail=f"商家id {business_id} 不存在")
     return Response.ok(data=business)
 
@@ -32,6 +37,7 @@ async def get_single_business(business_id: int, db: AsyncSession = Depends(get_d
 @router.post("", response_model=Response[BusinessOut], status_code=201, summary="添加商家")
 async def create_new_business(business_in: BusinessCreate, db: AsyncSession = Depends(get_db)):
     new_business = await create_business(db, business_in)
+    logger.info(f"创建商家成功: {business_in.name} (id={new_business.id})")
     return Response.created(new_business)
 
 
@@ -39,8 +45,10 @@ async def create_new_business(business_in: BusinessCreate, db: AsyncSession = De
 async def update_existing_business(business_id: int, business_in: BusinessUpdate, db: AsyncSession = Depends(get_db)):
     business = await get_business(db, business_id)
     if not business:
+        logger.warning(f"更新商家失败: id={business_id} 不存在")
         raise HTTPException(status_code=404, detail=f"商家id {business_id} 不存在")
     updated = await update_business(db, business, business_in)
+    logger.info(f"更新商家成功: id={business_id}")
     return Response.ok(updated)
 
 
@@ -48,6 +56,8 @@ async def update_existing_business(business_id: int, business_in: BusinessUpdate
 async def delete_existing_business(business_id: int, db: AsyncSession = Depends(get_db)):
     business = await get_business(db, business_id)
     if not business:
+        logger.warning(f"删除商家失败: id={business_id} 不存在")
         raise HTTPException(status_code=404, detail=f"商家id {business_id} 不存在")
     await delete_business(db, business)
+    logger.info(f"删除商家成功: id={business_id}")
     return Response(code=200, message="删除成功", data=None)
