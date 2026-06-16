@@ -46,7 +46,6 @@ class InventoryCreate(BaseModel):
 
 
 class InventoryUpdate(BaseModel):
-    """更新库存请求（部分更新）"""
     product_name: Optional[str] = None
     sku: Optional[str] = None
     quantity: Optional[int] = Field(default=None, ge=0)
@@ -55,18 +54,13 @@ class InventoryUpdate(BaseModel):
 
 
 class InventoryTransfer(BaseModel):
-    """库存调拨请求：从 source_id 扣 quantity，加到 target_id"""
     source_id: int = Field(ge=1, description="源库存ID")
     target_id: int = Field(ge=1, description="目标库存ID")
     quantity: int = Field(ge=1, description="调拨数量，必须大于0")
 
 
-# ============================================================
-# 复杂查询 schemas
-# ============================================================
 
 class InventoryQueryParams(BaseModel):
-    """多条件筛选参数"""
     business_id: Optional[int] = Field(default=None, description="按商家ID筛选")
     status: Optional[InventoryStatus] = Field(default=None, description="按状态筛选")
     min_price: Optional[float] = Field(default=None, ge=0, description="最低价格")
@@ -81,7 +75,6 @@ class InventoryQueryParams(BaseModel):
 
 
 class InventoryWithBusiness(BaseModel):
-    """库存 + 商家信息的联合响应"""
     id: int
     product_name: str
     sku: Optional[str] = None
@@ -96,7 +89,6 @@ class InventoryWithBusiness(BaseModel):
 
 
 class InventoryStats(BaseModel):
-    """单个商家的库存统计"""
     business_id: int
     business_name: str
     total_products: int = Field(description="商品种类数")
@@ -106,7 +98,6 @@ class InventoryStats(BaseModel):
 
 
 class PaginatedResponse[T](BaseModel):
-    """分页响应"""
     items: list[T]
     total: int
     page: int

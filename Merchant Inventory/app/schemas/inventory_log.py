@@ -1,4 +1,3 @@
-"""库存变动日志 schemas"""
 from pydantic import BaseModel, Field
 from datetime import datetime
 from typing import Optional
@@ -6,7 +5,6 @@ import enum
 
 
 class LogAction(str, enum.Enum):
-    """操作类型"""
     CREATE = "创建"
     UPDATE = "更新"
     DELETE = "删除"
@@ -17,7 +15,6 @@ class LogAction(str, enum.Enum):
 
 
 class InventoryLogOut(BaseModel):
-    """日志响应"""
     id: int
     inventory_id: int
     action: str
@@ -32,14 +29,12 @@ class InventoryLogOut(BaseModel):
 
 
 class StockIn(BaseModel):
-    """入库请求"""
     inventory_id: int = Field(ge=1, description="库存ID")
     quantity: int = Field(ge=1, description="入库数量")
     note: Optional[str] = Field(default=None, max_length=200, description="入库原因")
 
 
 class StockOut(BaseModel):
-    """出库请求"""
     inventory_id: int = Field(ge=1, description="库存ID")
     quantity: int = Field(ge=1, description="出库数量")
     note: Optional[str] = Field(default=None, max_length=200, description="出库原因")

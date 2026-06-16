@@ -1,4 +1,3 @@
-"""库存业务逻辑层（Service Layer）"""
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException
 
@@ -18,15 +17,9 @@ from app.schemas import InventoryCreate, InventoryUpdate, InventoryQueryParams
 from app.schemas.inventory_log import StockIn, StockOut
 
 
-# ============================================================
-# 库存基础业务
-# ============================================================
-
 async def create_inventory_service(db: AsyncSession, inventory_in: InventoryCreate) -> dict:
-    """创建库存 — 自动记录日志"""
     new_item = await create_inventory(db, inventory_in)
 
-    # 记录创建日志
     await create_log(
         db,
         inventory_id=new_item.id,
@@ -46,7 +39,6 @@ async def update_inventory_service(
     inventory_id: int,
     inventory_in: InventoryUpdate,
 ) -> dict:
-    """更新库存 — 自动记录变动日志"""
     item = await get_inventory(db, inventory_id)
     if not item:
         raise HTTPException(status_code=404, detail=f"库存记录 id={inventory_id} 不存在")
@@ -54,7 +46,6 @@ async def update_inventory_service(
     old_quantity = item.quantity
     updated = await update_inventory(db, item, inventory_in)
 
-    # 如果数量变化了，记录日志
     if inventory_in.quantity is not None and inventory_in.quantity != old_quantity:
         change = inventory_in.quantity - old_quantity
         await create_log(
@@ -68,14 +59,12 @@ async def update_inventory_service(
             note=f"手动更新数量: {old_quantity} → {inventory_in.quantity}",
         )
 
-    # 自动更新状态
     updated.status = _auto_status(updated.quantity, updated.status)
 
     return updated
 
 
 async def delete_inventory_service(db: AsyncSession, inventory_id: int) -> None:
-    """删除库存 — 自动记录日志"""
     item = await get_inventory(db, inventory_id)
     if not item:
         raise HTTPException(status_code=404, detail=f"库存记录 id={inventory_id} 不存在")
@@ -93,20 +82,9 @@ async def delete_inventory_service(db: AsyncSession, inventory_id: int) -> None:
     await delete_inventory(db, item)
 
 
-# ============================================================
-# 入库/出库（核心业务）
-# ============================================================
 
 async def stock_in_service(db: AsyncSession, stock_in: StockIn) -> dict:
-    """
-    入库操作：增加库存
-    
-    业务流程：
-    1. 验证库存存在
-    2. 增加数量
-    3. 如果从 0 变有货，自动改为"在库"
-    4. 记录入库日志
-    """
+
     item = await get_inventory(db, stock_in.inventory_id)
     if not item:
         raise HTTPException(status_code=404, detail=f"库存记录 id={stock_in.inventory_id} 不存在")
@@ -114,14 +92,12 @@ async def stock_in_service(db: AsyncSession, stock_in: StockIn) -> dict:
     old_quantity = item.quantity
     item.quantity += stock_in.quantity
 
-    # 自动更新状态：有货了就不再是"缺货"
     if item.quantity > 0 and item.status.value == "缺货":
         item.status = item.status.__class__.IN_STOCK
 
     await db.flush()
     await db.refresh(item)
 
-    # 记录入库日志
     await create_log(
         db,
         inventory_id=stock_in.inventory_id,
@@ -137,16 +113,7 @@ async def stock_in_service(db: AsyncSession, stock_in: StockIn) -> dict:
 
 
 async def stock_out_service(db: AsyncSession, stock_out: StockOut) -> dict:
-    """
-    出库操作：减少库存
-    
-    业务流程：
-    1. 验证库存存在
-    2. 验证库存充足
-    3. 减少数量
-    4. 如果变为 0，自动标记"缺货"
-    5. 记录出库日志
-    """
+
     item = await get_inventory(db, stock_out.inventory_id)
     if not item:
         raise HTTPException(status_code=404, detail=f"库存记录 id={stock_out.inventory_id} 不存在")
@@ -160,14 +127,12 @@ async def stock_out_service(db: AsyncSession, stock_out: StockOut) -> dict:
     old_quantity = item.quantity
     item.quantity -= stock_out.quantity
 
-    # 自动更新状态：没货了就变"缺货"
     if item.quantity == 0:
         item.status = item.status.__class__.OUT_OF_STOCK
 
     await db.flush()
     await db.refresh(item)
 
-    # 记录出库日志
     await create_log(
         db,
         inventory_id=stock_out.inventory_id,
@@ -182,9 +147,6 @@ async def stock_out_service(db: AsyncSession, stock_out: StockOut) -> dict:
     return item
 
 
-# ============================================================
-# 库存调拨（增强版：自动记录日志）
-# ============================================================
 
 async def transfer_inventory_service(
     db: AsyncSession,
@@ -192,7 +154,6 @@ async def transfer_inventory_service(
     target_id: int,
     quantity: int,
 ) -> dict:
-    """库存调拨 — 业务规则 + 日志记录"""
     if source_id == target_id:
         raise HTTPException(status_code=400, detail="源和目标不能相同")
 
@@ -210,11 +171,10 @@ async def transfer_inventory_service(
             detail=f"源库存不足: 当前 {source.quantity}，需要 {quantity}",
         )
 
-    # 执行调拨
     source.quantity -= quantity
     target.quantity += quantity
 
-    # 自动更新状态
+
     if source.quantity == 0:
         source.status = source.status.__class__.OUT_OF_STOCK
     if target.quantity > 0 and target.status.value == "缺货":
@@ -222,7 +182,6 @@ async def transfer_inventory_service(
 
     await db.flush()
 
-    # 记录调拨日志（调出 + 调入各一条）
     await create_log(
         db,
         inventory_id=source_id,
@@ -245,27 +204,21 @@ async def transfer_inventory_service(
     return {"source": source, "target": target}
 
 
-# ============================================================
-# 复杂查询
-# ============================================================
+
 
 async def query_inventory_service(db: AsyncSession, params: InventoryQueryParams) -> tuple:
-    """多条件筛选 + 分页"""
     return await query_inventory_with_filters(db, params)
 
 
 async def get_inventory_with_business_service(db: AsyncSession, skip: int, limit: int) -> list:
-    """库存 + 商家信息"""
     return await get_inventory_with_business(db, skip=skip, limit=limit)
 
 
 async def get_inventory_stats_service(db: AsyncSession) -> list:
-    """各商家库存统计"""
     return await get_inventory_stats_by_business(db)
 
 
 async def get_low_stock_alerts_service(db: AsyncSession, threshold: int = 10) -> list:
-    """低库存预警"""
     return await get_low_stock_alerts(db, threshold=threshold)
 
 
@@ -274,14 +227,7 @@ async def get_low_stock_alerts_service(db: AsyncSession, threshold: int = 10) ->
 # ============================================================
 
 def _auto_status(quantity: int, current_status) -> str:
-    """
-    根据数量自动判断库存状态
-    
-    规则：
-    - quantity == 0 → 缺货
-    - quantity > 0 且当前是缺货 → 改为在库
-    - 其他 → 保持当前状态
-    """
+
     from app.models.inventory import InventoryStatus
 
     if quantity == 0:

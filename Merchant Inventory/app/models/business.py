@@ -1,4 +1,3 @@
-"""ORM 模型"""
 from sqlalchemy import Column, Integer, String, DateTime
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -7,7 +6,6 @@ from app.core import Base
 
 
 class Business(Base):
-    """商家表"""
 
     __tablename__ = "business"
 
@@ -20,7 +18,6 @@ class Business(Base):
     create_time = Column(DateTime, server_default=func.now(), index=True)
     update_time = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
-    # 关联关系：一个商家有多个库存记录
     inventories = relationship("Inventory", back_populates="business", cascade="all, delete-orphan")
 
 

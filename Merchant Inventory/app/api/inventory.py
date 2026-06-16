@@ -5,6 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import get_db
+from app.core.auth import get_current_user
+from app.models.user import User
 from app.schemas import (
     Response, InventoryOut, InventoryCreate, InventoryUpdate, InventoryTransfer,
     InventoryQueryParams, InventoryWithBusiness, InventoryStats,
@@ -26,33 +28,20 @@ from app.services.inventory import (
 from app.services.inventory_log import get_inventory_logs, get_all_logs_service
 
 logger = logging.getLogger("app")
-router = APIRouter(prefix="/api/v1/inventory", tags=["库存管理"])
+router = APIRouter(prefix="/api/v1/inventory", tags=["库存管理"], dependencies=[Depends(get_current_user)])
 
 
 # ============================================================
-# 基础 CRUD（通过 service 层）
+# ⚠️ 重要：所有文字路径必须在 /{inventory_id} 之前！
+# FastAPI 按注册顺序匹配路由，/{inventory_id} 会拦截 /query、/logs 等
 # ============================================================
+
+# --- 列表 & 创建 ---
 
 @router.get("", response_model=Response[list[InventoryOut]], summary="获取全部库存")
 async def list_inventory(db: AsyncSession = Depends(get_db)):
     items = await get_all_inventory(db)
     logger.info(f"查询库存列表，共 {len(items)} 条")
-    return Response.ok(data=items)
-
-
-@router.get("/{inventory_id}", response_model=Response[InventoryOut], summary="获取单个库存记录")
-async def get_single_inventory(inventory_id: int, db: AsyncSession = Depends(get_db)):
-    item = await get_inventory(db, inventory_id)
-    if not item:
-        logger.warning(f"查询库存失败: id={inventory_id} 不存在")
-        raise HTTPException(status_code=404, detail=f"库存记录 id {inventory_id} 不存在")
-    return Response.ok(data=item)
-
-
-@router.get("/business/{business_id}", response_model=Response[list[InventoryOut]], summary="获取某商家的所有库存")
-async def list_business_inventory(business_id: int, db: AsyncSession = Depends(get_db)):
-    items = await get_inventory_by_business(db, business_id)
-    logger.info(f"查询商家库存: business_id={business_id}, 共 {len(items)} 条")
     return Response.ok(data=items)
 
 
@@ -63,19 +52,16 @@ async def create_new_inventory(inventory_in: InventoryCreate, db: AsyncSession =
     return Response.created(new_item)
 
 
-@router.put("/{inventory_id}", response_model=Response[InventoryOut], summary="更新库存记录")
-async def update_existing_inventory(inventory_id: int, inventory_in: InventoryUpdate, db: AsyncSession = Depends(get_db)):
-    updated = await update_inventory_service(db, inventory_id, inventory_in)
-    logger.info(f"更新库存成功: id={inventory_id}")
-    return Response.ok(updated)
+# --- 按商家查 ---
+
+@router.get("/business/{business_id}", response_model=Response[list[InventoryOut]], summary="获取某商家的所有库存")
+async def list_business_inventory(business_id: int, db: AsyncSession = Depends(get_db)):
+    items = await get_inventory_by_business(db, business_id)
+    logger.info(f"查询商家库存: business_id={business_id}, 共 {len(items)} 条")
+    return Response.ok(data=items)
 
 
-@router.delete("/{inventory_id}", response_model=Response[None], summary="删除库存记录")
-async def delete_existing_inventory(inventory_id: int, db: AsyncSession = Depends(get_db)):
-    await delete_inventory_service(db, inventory_id)
-    logger.info(f"删除库存成功: id={inventory_id}")
-    return Response(code=200, message="删除成功", data=None)
-
+# --- 调拨 ---
 
 @router.post("/transfer", response_model=Response[None], summary="库存调拨（事务操作）")
 async def transfer_stock(transfer: InventoryTransfer, db: AsyncSession = Depends(get_db)):
@@ -84,16 +70,11 @@ async def transfer_stock(transfer: InventoryTransfer, db: AsyncSession = Depends
     return Response(code=200, message="调拨成功", data=None)
 
 
-# ============================================================
-# 入库/出库（第 4 项新增）
-# ============================================================
+# --- 入库/出库 ---
 
 @router.post("/stock-in", response_model=Response[InventoryOut], summary="入库操作")
 async def stock_in(stock_in: StockIn, db: AsyncSession = Depends(get_db)):
-    """
-    入库：增加指定库存的数量。
-    自动更新状态（缺货 → 在库），自动记录日志。
-    """
+
     item = await stock_in_service(db, stock_in)
     logger.info(f"入库: inventory_id={stock_in.inventory_id}, +{stock_in.quantity}")
     return Response.ok(data=item)
@@ -101,29 +82,12 @@ async def stock_in(stock_in: StockIn, db: AsyncSession = Depends(get_db)):
 
 @router.post("/stock-out", response_model=Response[InventoryOut], summary="出库操作")
 async def stock_out(stock_out: StockOut, db: AsyncSession = Depends(get_db)):
-    """
-    出库：减少指定库存的数量。
-    库存不足会拒绝，数量归零自动标记"缺货"，自动记录日志。
-    """
+
     item = await stock_out_service(db, stock_out)
     logger.info(f"出库: inventory_id={stock_out.inventory_id}, -{stock_out.quantity}")
     return Response.ok(data=item)
 
 
-# ============================================================
-# 库存变动日志（第 4 项新增）
-# ============================================================
-
-@router.get("/{inventory_id}/logs", response_model=Response[list[InventoryLogOut]], summary="查询库存变动日志")
-async def get_logs(
-    inventory_id: int,
-    skip: int = Query(default=0, ge=0, description="偏移量"),
-    limit: int = Query(default=20, ge=1, le=100, description="返回条数"),
-    db: AsyncSession = Depends(get_db),
-):
-    """查询指定库存的所有变动记录"""
-    logs = await get_inventory_logs(db, inventory_id, skip=skip, limit=limit)
-    return Response.ok(data=logs)
 
 
 @router.get("/logs", response_model=Response[list[InventoryLogOut]], summary="全局变动日志")
@@ -138,9 +102,7 @@ async def get_all_logs_endpoint(
     return Response.ok(data=logs)
 
 
-# ============================================================
-# 复杂查询（第 9 项）
-# ============================================================
+
 
 @router.get("/query", response_model=Response[dict], summary="多条件筛选 + 分页 + 排序")
 async def filtered_inventory(
@@ -219,3 +181,38 @@ async def low_stock_alert(
     items = await get_low_stock_alerts_service(db, threshold=threshold)
     logger.info(f"低库存预警: {len(items)} 条低于阈值 {threshold}")
     return Response.ok(data=items)
+
+
+@router.get("/{inventory_id}", response_model=Response[InventoryOut], summary="获取单个库存记录")
+async def get_single_inventory(inventory_id: int, db: AsyncSession = Depends(get_db)):
+    item = await get_inventory(db, inventory_id)
+    if not item:
+        logger.warning(f"查询库存失败: id={inventory_id} 不存在")
+        raise HTTPException(status_code=404, detail=f"库存记录 id {inventory_id} 不存在")
+    return Response.ok(data=item)
+
+
+@router.put("/{inventory_id}", response_model=Response[InventoryOut], summary="更新库存记录")
+async def update_existing_inventory(inventory_id: int, inventory_in: InventoryUpdate, db: AsyncSession = Depends(get_db)):
+    updated = await update_inventory_service(db, inventory_id, inventory_in)
+    logger.info(f"更新库存成功: id={inventory_id}")
+    return Response.ok(updated)
+
+
+@router.delete("/{inventory_id}", response_model=Response[None], summary="删除库存记录")
+async def delete_existing_inventory(inventory_id: int, db: AsyncSession = Depends(get_db)):
+    await delete_inventory_service(db, inventory_id)
+    logger.info(f"删除库存成功: id={inventory_id}")
+    return Response(code=200, message="删除成功", data=None)
+
+
+@router.get("/{inventory_id}/logs", response_model=Response[list[InventoryLogOut]], summary="查询库存变动日志")
+async def get_logs(
+    inventory_id: int,
+    skip: int = Query(default=0, ge=0, description="偏移量"),
+    limit: int = Query(default=20, ge=1, le=100, description="返回条数"),
+    db: AsyncSession = Depends(get_db),
+):
+
+    logs = await get_inventory_logs(db, inventory_id, skip=skip, limit=limit)
+    return Response.ok(data=logs)

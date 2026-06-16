@@ -1,11 +1,9 @@
-"""商家相关 Pydantic 模型"""
 from pydantic import BaseModel
 from datetime import datetime
 from typing import Optional
 
 
 class Response[T](BaseModel):
-    """统一响应格式"""
     code: int = 200
     message: str = "success"
     data: T | None = None
@@ -20,7 +18,6 @@ class Response[T](BaseModel):
 
 
 class BusinessOut(BaseModel):
-    """商家响应模型"""
     id: int
     name: str
     address: str
@@ -34,7 +31,6 @@ class BusinessOut(BaseModel):
 
 
 class BusinessCreate(BaseModel):
-    """创建商家请求模型"""
     name: str
     address: str
     phone: str
@@ -42,7 +38,6 @@ class BusinessCreate(BaseModel):
 
 
 class BusinessUpdate(BaseModel):
-    """更新商家请求模型（部分更新）"""
     name: str | None = None
     address: str | None = None
     phone: str | None = None

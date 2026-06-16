@@ -1,10 +1,9 @@
-"""配置管理 — 环境变量 + pydantic-settings"""
 from pathlib import Path
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    """全局配置，从 .env 文件或环境变量加载"""
+
     
     # 数据库
     DATABASE_URL: str = "postgresql+asyncpg://mac@/merchant_inventory?host=/tmp"
@@ -15,6 +14,11 @@ class Settings(BaseSettings):
     
     # 日志
     LOG_LEVEL: str = "DEBUG"
+    
+    # JWT 鉴权
+    JWT_SECRET: str = "change-me-in-production-please"
+    JWT_ALGORITHM: str = "HS256"
+    JWT_EXPIRE_MINUTES: int = 60 * 24
     
     model_config = {
         "env_file": str(Path(__file__).resolve().parents[2] / ".env"),

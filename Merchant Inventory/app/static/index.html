@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>商家库存管理系统</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f7fa; color: #333; }
+        
+        /* ===== 登录页 ===== */
+        .login-page {
+            min-height: 100vh; display: flex; align-items: center; justify-content: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .login-box {
+            background: white; border-radius: 16px; padding: 40px; width: 400px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+        }
+        .login-box h2 { text-align: center; margin-bottom: 8px; font-size: 22px; }
+        .login-box .subtitle { text-align: center; color: #718096; font-size: 13px; margin-bottom: 28px; }
+        .login-box .form-group { margin-bottom: 16px; }
+        .login-box .form-group label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: #4a5568; }
+        .login-box .form-group input {
+            width: 100%; padding: 11px 14px; border: 1px solid #e2e8f0; border-radius: 8px;
+            font-size: 14px; transition: border 0.2s;
+        }
+        .login-box .form-group input:focus { outline: none; border-color: #667eea; }
+        .login-btn {
+            width: 100%; padding: 12px; border: none; border-radius: 8px; cursor: pointer;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white; font-size: 15px; font-weight: 600; margin-top: 8px;
+            transition: opacity 0.2s;
+        }
+        .login-btn:hover { opacity: 0.9; }
+        .login-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .login-footer { text-align: center; margin-top: 16px; font-size: 13px; color: #718096; }
+        .login-footer a { color: #667eea; cursor: pointer; text-decoration: none; font-weight: 500; }
+        .login-footer a:hover { text-decoration: underline; }
+        
+        /* ===== 主界面 ===== */
+        .app-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white; padding: 20px 30px;
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .app-header h1 { font-size: 22px; font-weight: 600; }
+        .header-right { display: flex; align-items: center; gap: 16px; font-size: 13px; }
+        .logout-btn {
+            background: rgba(255,255,255,0.2); border: none; color: white; padding: 6px 14px;
+            border-radius: 6px; cursor: pointer; font-size: 12px; transition: background 0.2s;
+        }
+        .logout-btn:hover { background: rgba(255,255,255,0.3); }
+        
+        .nav-tabs {
+            display: flex; gap: 0; background: white; border-bottom: 2px solid #e8ecf0;
+            padding: 0 20px;
+        }
+        .nav-tab {
+            padding: 14px 24px; cursor: pointer; font-size: 14px; font-weight: 500;
+            color: #666; border-bottom: 3px solid transparent; transition: all 0.2s;
+        }
+        .nav-tab:hover { color: #667eea; }
+        .nav-tab.active { color: #667eea; border-bottom-color: #667eea; }
+        
+        .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+        
+        .card {
+            background: white; border-radius: 12px; padding: 24px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06); margin-bottom: 20px;
+        }
+        .card-header {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 16px;
+        }
+        .card-header h3 { font-size: 16px; font-weight: 600; }
+        
+        .btn {
+            padding: 8px 18px; border-radius: 8px; border: none; cursor: pointer;
+            font-size: 13px; font-weight: 500; transition: all 0.2s;
+        }
+        .btn-primary { background: #667eea; color: white; }
+        .btn-primary:hover { background: #5a6fd6; }
+        .btn-success { background: #48bb78; color: white; }
+        .btn-success:hover { background: #38a169; }
+        .btn-warning { background: #ed8936; color: white; }
+        .btn-warning:hover { background: #dd6b20; }
+        .btn-danger { background: #fc8181; color: white; }
+        .btn-danger:hover { background: #e53e3e; }
+        .btn-sm { padding: 5px 12px; font-size: 12px; }
+        
+        .btn-group { display: flex; gap: 8px; }
+        
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #edf2f7; font-size: 13px; }
+        th { background: #f8fafc; font-weight: 600; color: #4a5568; }
+        tr:hover { background: #f8fafc; }
+        
+        .form-group { margin-bottom: 14px; }
+        .form-group label { display: block; font-size: 13px; font-weight: 500; color: #4a5568; margin-bottom: 5px; }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%; padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 8px;
+            font-size: 13px; transition: border 0.2s;
+        }
+        .form-group input:focus, .form-group select:focus {
+            outline: none; border-color: #667eea;
+        }
+        
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        
+        .badge {
+            display: inline-block; padding: 3px 10px; border-radius: 12px;
+            font-size: 11px; font-weight: 600;
+        }
+        .badge-green { background: #c6f6d5; color: #276749; }
+        .badge-red { background: #fed7d7; color: #9b2c2c; }
+        .badge-yellow { background: #fefcbf; color: #975a16; }
+        
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.4); display: flex; align-items: center;
+            justify-content: center; z-index: 1000;
+        }
+        .modal {
+            background: white; border-radius: 14px; padding: 28px;
+            width: 480px; max-height: 85vh; overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+        }
+        .modal h3 { margin-bottom: 18px; font-size: 17px; }
+        
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .stat-card {
+            background: white; border-radius: 12px; padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+        .stat-card .label { font-size: 12px; color: #718096; margin-bottom: 6px; }
+        .stat-card .value { font-size: 28px; font-weight: 700; color: #2d3748; }
+        
+        .filter-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px; }
+        .filter-bar .form-group { margin-bottom: 0; min-width: 140px; }
+        
+        .pagination { display: flex; gap: 6px; justify-content: center; margin-top: 16px; }
+        .page-btn {
+            padding: 6px 14px; border: 1px solid #e2e8f0; border-radius: 6px;
+            cursor: pointer; font-size: 13px; background: white;
+        }
+        .page-btn.active { background: #667eea; color: white; border-color: #667eea; }
+        .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        
+        .toast {
+            position: fixed; top: 20px; right: 20px; padding: 14px 24px;
+            border-radius: 10px; color: white; font-size: 14px; font-weight: 500;
+            z-index: 2000; animation: slideIn 0.3s ease;
+        }
+        .toast-success { background: #48bb78; }
+        .toast-error { background: #fc8181; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        
+        .empty-state { text-align: center; padding: 40px; color: #a0aec0; }
+        .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+        
+        .log-type { font-weight: 600; }
+        .log-type.stock_in { color: #38a169; }
+        .log-type.stock_out { color: #e53e3e; }
+        .log-type.transfer_out { color: #dd6b20; }
+        .log-type.transfer_in { color: #3182ce; }
+        .log-type.create { color: #805ad5; }
+        .log-type.update { color: #d69e2e; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <!-- Toast -->
+    <div v-if="toast.show" :class="['toast', 'toast-' + toast.type]">{{ toast.message }}</div>
+
+    <!-- ================================================================ -->
+    <!-- 登录页（未登录时显示） -->
+    <!-- ================================================================ -->
+    <div v-if="!isLoggedIn" class="login-page">
+        <div class="login-box">
+            <h2>📦 商家库存管理系统</h2>
+            <p class="subtitle">{{ isRegisterMode ? '创建新账号' : '登录以继续' }}</p>
+            
+            <div class="form-group">
+                <label>用户名</label>
+                <input v-model="loginForm.username" placeholder="请输入用户名" 
+                       @keyup.enter="submitAuth" />
+            </div>
+            <div class="form-group">
+                <label>密码</label>
+                <input v-model="loginForm.password" type="password" placeholder="请输入密码"
+                       @keyup.enter="submitAuth" />
+            </div>
+            
+            <button class="login-btn" @click="submitAuth" :disabled="authLoading">
+                {{ authLoading ? '处理中...' : (isRegisterMode ? '注 册' : '登 录') }}
+            </button>
+            
+            <div class="login-footer">
+                <span v-if="!isRegisterMode">
+                    还没有账号？<a @click="switchToRegister">去注册</a>
+                </span>
+                <span v-else>
+                    已有账号？<a @click="switchToLogin">去登录</a>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- 主界面（已登录时显示） -->
+    <!-- ================================================================ -->
+    <div v-else>
+        <!-- Header -->
+        <div class="app-header">
+            <h1>📦 商家库存管理系统</h1>
+            <div class="header-right">
+                <span>👤 {{ currentUser }}</span>
+                <button class="logout-btn" @click="logout">退出登录</button>
+            </div>
+        </div>
+
+        <!-- Nav -->
+        <div class="nav-tabs">
+            <div v-for="tab in tabs" :key="tab.key" 
+                 :class="['nav-tab', { active: currentTab === tab.key }]"
+                 @click="currentTab = tab.key">
+                {{ tab.icon }} {{ tab.label }}
+            </div>
+        </div>
+
+        <div class="container">
+
+            <!-- ========== 商家管理 ========== -->
+            <div v-show="currentTab === 'business'">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>商家列表</h3>
+                        <button class="btn btn-primary" @click="openBusinessModal()">+ 新增商家</button>
+                    </div>
+                    <table v-if="businesses.length">
+                        <thead><tr><th>ID</th><th>名称</th><th>联系人</th><th>电话</th><th>地址</th><th>创建时间</th><th>操作</th></tr></thead>
+                        <tbody>
+                            <tr v-for="b in businesses" :key="b.id">
+                                <td>{{ b.id }}</td>
+                                <td><strong>{{ b.name }}</strong></td>
+                                <td>{{ b.contact || '-' }}</td>
+                                <td>{{ b.phone || '-' }}</td>
+                                <td>{{ b.address || '-' }}</td>
+                                <td>{{ formatDate(b.created_at) }}</td>
+                                <td>
+                                    <div class="btn-group">
+                                        <button class="btn btn-warning btn-sm" @click="openBusinessModal(b)">编辑</button>
+                                        <button class="btn btn-danger btn-sm" @click="deleteBusiness(b)">删除</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div v-else class="empty-state"><div class="icon">🏪</div>暂无商家数据</div>
+                </div>
+            </div>
+
+            <!-- ========== 库存管理 ========== -->
+            <div v-show="currentTab === 'inventory'">
+                <!-- 筛选栏 -->
+                <div class="card">
+                    <div class="filter-bar">
+                        <div class="form-group">
+                            <label>商家</label>
+                            <select v-model="filters.business_id">
+                                <option value="">全部</option>
+                                <option v-for="b in businesses" :value="b.id">{{ b.name }}</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>状态</label>
+                            <select v-model="filters.status">
+                                <option value="">全部</option>
+                                <option value="在库">在库</option>
+                                <option value="缺货">缺货</option>
+                                <option value="预留">预留</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>关键词</label>
+                            <input v-model="filters.keyword" placeholder="商品名/SKU" />
+                        </div>
+                        <div class="form-group">
+                            <label>最低价</label>
+                            <input v-model.number="filters.min_price" type="number" min="0" />
+                        </div>
+                        <div class="form-group">
+                            <label>最高价</label>
+                            <input v-model.number="filters.max_price" type="number" min="0" />
+                        </div>
+                        <button class="btn btn-primary" @click="searchInventory">搜索</button>
+                        <button class="btn" style="background:#edf2f7" @click="resetFilters">重置</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3>库存列表 ({{ inventoryTotal }} 条)</h3>
+                        <button class="btn btn-primary" @click="openInventoryModal()">+ 新增库存</button>
+                    </div>
+                    <table v-if="inventoryList.length">
+                        <thead><tr><th>ID</th><th>商品名</th><th>SKU</th><th>商家</th><th>数量</th><th>单价</th><th>状态</th><th>操作</th></tr></thead>
+                        <tbody>
+                            <tr v-for="item in inventoryList" :key="item.id">
+                                <td>{{ item.id }}</td>
+                                <td><strong>{{ item.product_name }}</strong></td>
+                                <td>{{ item.sku || '-' }}</td>
+                                <td>{{ item.business_id }}</td>
+                                <td>{{ item.quantity }}</td>
+                                <td>¥{{ item.unit_price?.toFixed(2) }}</td>
+                                <td>
+                                    <span :class="['badge', statusBadge(item.status)]">{{ item.status }}</span>
+                                </td>
+                                <td>
+                                    <div class="btn-group">
+                                        <button class="btn btn-success btn-sm" @click="openStockModal('in', item)">入库</button>
+                                        <button class="btn btn-warning btn-sm" @click="openStockModal('out', item)">出库</button>
+                                        <button class="btn btn-sm" style="background:#667eea;color:white" @click="openTransferModal(item)">调拨</button>
+                                        <button class="btn btn-warning btn-sm" @click="openInventoryModal(item)">编辑</button>
+                                        <button class="btn btn-danger btn-sm" @click="deleteInventory(item)">删除</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div v-else class="empty-state"><div class="icon">📦</div>暂无库存数据</div>
+                    
+                    <!-- 分页 -->
+                    <div class="pagination" v-if="inventoryTotalPages > 1">
+                        <button class="page-btn" :disabled="filters.page <= 1" @click="filters.page--; searchInventory()">上一页</button>
+                        <button v-for="p in inventoryTotalPages" :key="p" 
+                                :class="['page-btn', { active: filters.page === p }]"
+                                @click="filters.page = p; searchInventory()">{{ p }}</button>
+                        <button class="page-btn" :disabled="filters.page >= inventoryTotalPages" @click="filters.page++; searchInventory()">下一页</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========== 统计面板 ========== -->
+            <div v-show="currentTab === 'stats'">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="label">商家总数</div>
+                        <div class="value">{{ businesses.length }}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">库存总量</div>
+                        <div class="value">{{ inventoryTotal }}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="label">低库存预警</div>
+                        <div class="value" style="color:#e53e3e">{{ lowStockItems.length }}</div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3>各商家库存统计</h3>
+                        <button class="btn btn-primary btn-sm" @click="loadStats">刷新</button>
+                    </div>
+                    <table v-if="stats.length">
+                        <thead><tr><th>商家ID</th><th>商品种类</th><th>总库存量</th><th>总价值</th></tr></thead>
+                        <tbody>
+                            <tr v-for="s in stats" :key="s.business_id">
+                                <td>商家 #{{ s.business_id }}</td>
+                                <td>{{ s.item_count }}</td>
+                                <td>{{ s.total_quantity }}</td>
+                                <td>¥{{ s.total_value?.toFixed(2) }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div v-else class="empty-state"><div class="icon">📊</div>暂无统计数据</div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3>⚠️ 低库存预警（数量 ≤ 10）</h3>
+                    </div>
+                    <table v-if="lowStockItems.length">
+                        <thead><tr><th>ID</th><th>商品名</th><th>当前数量</th><th>状态</th></tr></thead>
+                        <tbody>
+                            <tr v-for="item in lowStockItems" :key="item.id">
+                                <td>{{ item.id }}</td>
+                                <td>{{ item.product_name }}</td>
+                                <td style="color:#e53e3e; font-weight:600">{{ item.quantity }}</td>
+                                <td><span :class="['badge', statusBadge(item.status)]">{{ item.status }}</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div v-else class="empty-state"><div class="icon">✅</div>库存充足，无预警</div>
+                </div>
+            </div>
+
+            <!-- ========== 操作日志 ========== -->
+            <div v-show="currentTab === 'logs'">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>库存变动日志</h3>
+                        <button class="btn btn-primary btn-sm" @click="loadLogs">刷新</button>
+                    </div>
+                    <table v-if="logs.length">
+                        <thead><tr><th>ID</th><th>库存ID</th><th>类型</th><th>数量变化</th><th>备注</th><th>时间</th></tr></thead>
+                        <tbody>
+                            <tr v-for="log in logs" :key="log.id">
+                                <td>{{ log.id }}</td>
+                                <td>#{{ log.inventory_id }}</td>
+                                <td><span :class="['log-type', log.change_type]">{{ logTypeLabel(log.change_type) }}</span></td>
+                                <td :style="{ color: log.quantity_change > 0 ? '#38a169' : '#e53e3e', fontWeight: 600 }">
+                                    {{ log.quantity_change > 0 ? '+' : '' }}{{ log.quantity_change }}
+                                </td>
+                                <td>{{ log.remark || '-' }}</td>
+                                <td>{{ formatDate(log.created_at) }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div v-else class="empty-state"><div class="icon">📝</div>暂无操作日志</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== 弹窗：商家 ========== -->
+        <div class="modal-overlay" v-if="businessModal.show" @click.self="businessModal.show = false">
+            <div class="modal">
+                <h3>{{ businessModal.editing ? '编辑商家' : '新增商家' }}</h3>
+                <div class="form-group">
+                    <label>商家名称 *</label>
+                    <input v-model="businessModal.form.name" placeholder="如：lxp商家" />
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>联系人</label>
+                        <input v-model="businessModal.form.contact" placeholder="联系人姓名" />
+                    </div>
+                    <div class="form-group">
+                        <label>电话</label>
+                        <input v-model="businessModal.form.phone" placeholder="联系电话" />
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>地址</label>
+                    <input v-model="businessModal.form.address" placeholder="商家地址" />
+                </div>
+                <div class="btn-group" style="justify-content:flex-end; margin-top:18px">
+                    <button class="btn" style="background:#edf2f7" @click="businessModal.show = false">取消</button>
+                    <button class="btn btn-primary" @click="saveBusiness">保存</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== 弹窗：库存 ========== -->
+        <div class="modal-overlay" v-if="inventoryModal.show" @click.self="inventoryModal.show = false">
+            <div class="modal">
+                <h3>{{ inventoryModal.editing ? '编辑库存' : '新增库存' }}</h3>
+                <div class="form-group">
+                    <label>所属商家 *</label>
+                    <select v-model="inventoryModal.form.business_id">
+                        <option value="">请选择</option>
+                        <option v-for="b in businesses" :value="b.id">{{ b.name }}</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>商品名称 *</label>
+                        <input v-model="inventoryModal.form.product_name" placeholder="如：xiaomi14-ultra" />
+                    </div>
+                    <div class="form-group">
+                        <label>SKU</label>
+                        <input v-model="inventoryModal.form.sku" placeholder="商品编码" />
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>数量 *</label>
+                        <input v-model.number="inventoryModal.form.quantity" type="number" min="0" />
+                    </div>
+                    <div class="form-group">
+                        <label>单价 (元)</label>
+                        <input v-model.number="inventoryModal.form.unit_price" type="number" min="0" step="0.01" />
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>状态</label>
+                    <select v-model="inventoryModal.form.status">
+                        <option value="在库">在库</option>
+                        <option value="缺货">缺货</option>
+                        <option value="预留">预留</option>
+                    </select>
+                </div>
+                <div class="btn-group" style="justify-content:flex-end; margin-top:18px">
+                    <button class="btn" style="background:#edf2f7" @click="inventoryModal.show = false">取消</button>
+                    <button class="btn btn-primary" @click="saveInventory">保存</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== 弹窗：入库/出库 ========== -->
+        <div class="modal-overlay" v-if="stockModal.show" @click.self="stockModal.show = false">
+            <div class="modal">
+                <h3>{{ stockModal.type === 'in' ? '📥 入库' : '📤 出库' }} — {{ stockModal.item?.product_name }}</h3>
+                <p style="font-size:13px; color:#718096; margin-bottom:14px">
+                    当前库存: <strong>{{ stockModal.item?.quantity }}</strong>
+                </p>
+                <div class="form-group">
+                    <label>数量 *</label>
+                    <input v-model.number="stockModal.quantity" type="number" min="1" />
+                </div>
+                <div class="form-group">
+                    <label>备注</label>
+                    <input v-model="stockModal.remark" placeholder="可选备注" />
+                </div>
+                <div class="btn-group" style="justify-content:flex-end; margin-top:18px">
+                    <button class="btn" style="background:#edf2f7" @click="stockModal.show = false">取消</button>
+                    <button :class="['btn', stockModal.type === 'in' ? 'btn-success' : 'btn-warning']" @click="doStock">确认{{ stockModal.type === 'in' ? '入库' : '出库' }}</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== 弹窗：调拨 ========== -->
+        <div class="modal-overlay" v-if="transferModal.show" @click.self="transferModal.show = false">
+            <div class="modal">
+                <h3>🔄 库存调拨 — {{ transferModal.source?.product_name }}</h3>
+                <p style="font-size:13px; color:#718096; margin-bottom:14px">
+                    源库存: <strong>{{ transferModal.source?.quantity }}</strong> (ID: {{ transferModal.source?.id }})
+                </p>
+                <div class="form-group">
+                    <label>目标库存ID *</label>
+                    <input v-model.number="transferModal.target_id" type="number" min="1" placeholder="输入目标库存记录ID" />
+                </div>
+                <div class="form-group">
+                    <label>调拨数量 *</label>
+                    <input v-model.number="transferModal.quantity" type="number" min="1" />
+                </div>
+                <div class="btn-group" style="justify-content:flex-end; margin-top:18px">
+                    <button class="btn" style="background:#edf2f7" @click="transferModal.show = false">取消</button>
+                    <button class="btn btn-primary" @click="doTransfer">确认调拨</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const { createApp, ref, reactive, computed, onMounted, watch } = Vue;
+
+createApp({
+    setup() {
+        const API = '/api/v1';
+        
+        // ================================================================
+        // 认证状态
+        // ================================================================
+        // token 存在 localStorage 中，页面刷新后自动恢复登录态
+        const token = ref(localStorage.getItem('token') || '');
+        const currentUser = ref(localStorage.getItem('username') || '');
+        const isLoggedIn = computed(() => !!token.value);
+        
+        const isRegisterMode = ref(false);
+        const authLoading = ref(false);
+        const loginForm = reactive({ username: '', password: '' });
+        
+        const switchToRegister = () => { isRegisterMode.value = true; };
+        const switchToLogin = () => { isRegisterMode.value = false; };
+        
+        const submitAuth = async () => {
+            if (!loginForm.username || !loginForm.password) {
+                return showToast('请输入用户名和密码', 'error');
+            }
+            authLoading.value = true;
+            try {
+                const endpoint = isRegisterMode.value ? '/auth/register' : '/auth/login';
+                const res = await fetch(API + endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: loginForm.username, password: loginForm.password }),
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || '操作失败');
+                
+                if (isRegisterMode.value) {
+                    // 注册成功后自动切换到登录
+                    showToast('注册成功，请登录');
+                    isRegisterMode.value = false;
+                } else {
+                    // 登录成功 → 保存 token
+                    token.value = data.access_token;
+                    currentUser.value = data.username;
+                    localStorage.setItem('token', data.access_token);
+                    localStorage.setItem('username', data.username);
+                    showToast(`欢迎回来，${data.username}！`);
+                    // 加载初始数据
+                    loadBusinesses();
+                }
+            } catch (e) {
+                showToast(e.message, 'error');
+            } finally {
+                authLoading.value = false;
+            }
+        };
+        
+        const logout = () => {
+            token.value = '';
+            currentUser.value = '';
+            localStorage.removeItem('token');
+            localStorage.removeItem('username');
+            loginForm.username = '';
+            loginForm.password = '';
+            showToast('已退出登录');
+        };
+        
+        // ================================================================
+        // 主界面状态
+        // ================================================================
+        const tabs = [
+            { key: 'business', label: '商家管理', icon: '🏪' },
+            { key: 'inventory', label: '库存管理', icon: '📦' },
+            { key: 'stats', label: '统计面板', icon: '📊' },
+            { key: 'logs', label: '操作日志', icon: '📝' },
+        ];
+        const currentTab = ref('business');
+        
+        const businesses = ref([]);
+        const inventoryList = ref([]);
+        const inventoryTotal = ref(0);
+        const inventoryTotalPages = ref(0);
+        const stats = ref([]);
+        const lowStockItems = ref([]);
+        const logs = ref([]);
+        
+        const toast = reactive({ show: false, type: 'success', message: '' });
+        
+        const filters = reactive({
+            business_id: '', status: '', keyword: '',
+            min_price: null, max_price: null,
+            page: 1, page_size: 10,
+        });
+        
+        // ===== Modals =====
+        const businessModal = reactive({
+            show: false, editing: false, editId: null,
+            form: { name: '', contact: '', phone: '', address: '' }
+        });
+        
+        const inventoryModal = reactive({
+            show: false, editing: false, editId: null,
+            form: { business_id: '', product_name: '', sku: '', quantity: 0, unit_price: 0, status: '在库' }
+        });
+        
+        const stockModal = reactive({
+            show: false, type: 'in', item: null, quantity: 1, remark: ''
+        });
+        
+        const transferModal = reactive({
+            show: false, source: null, target_id: null, quantity: 1
+        });
+        
+        // ===== Utils =====
+        const showToast = (message, type = 'success') => {
+            toast.message = message;
+            toast.type = type;
+            toast.show = true;
+            setTimeout(() => toast.show = false, 2500);
+        };
+        
+        // ================================================================
+        // API 请求封装（核心改动）
+        // - 自动带上 Authorization: Bearer <token>
+        // - 收到 401 自动登出
+        // ================================================================
+        const api = async (url, options = {}) => {
+            try {
+                const headers = {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token.value}`,   // 每个请求带上 token
+                    ...options.headers,
+                };
+                const res = await fetch(API + url, { ...options, headers });
+                
+                // 401 → token 过期或无效 → 强制登出
+                if (res.status === 401) {
+                    logout();
+                    throw new Error('登录已过期，请重新登录');
+                }
+                
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || '请求失败');
+                return data;
+            } catch (e) {
+                showToast(e.message, 'error');
+                throw e;
+            }
+        };
+        
+        const formatDate = (d) => d ? new Date(d).toLocaleString('zh-CN') : '-';
+        
+        const statusBadge = (status) => {
+            if (status === '在库') return 'badge-green';
+            if (status === '缺货') return 'badge-red';
+            return 'badge-yellow';
+        };
+        
+        const logTypeLabel = (type) => {
+            const map = { stock_in: '入库', stock_out: '出库', transfer_out: '调出', transfer_in: '调入', create: '创建', update: '更新' };
+            return map[type] || type;
+        };
+        
+        // ===== Business =====
+        const loadBusinesses = async () => {
+            const res = await api('/business');
+            businesses.value = res.data || [];
+        };
+        
+        const openBusinessModal = (b = null) => {
+            if (b) {
+                businessModal.editing = true;
+                businessModal.editId = b.id;
+                businessModal.form = { name: b.name, contact: b.contact || '', phone: b.phone || '', address: b.address || '' };
+            } else {
+                businessModal.editing = false;
+                businessModal.editId = null;
+                businessModal.form = { name: '', contact: '', phone: '', address: '' };
+            }
+            businessModal.show = true;
+        };
+        
+        const saveBusiness = async () => {
+            if (!businessModal.form.name) return showToast('请输入商家名称', 'error');
+            if (businessModal.editing) {
+                await api(`/business/${businessModal.editId}`, { method: 'PUT', body: JSON.stringify(businessModal.form) });
+                showToast('商家更新成功');
+            } else {
+                await api('/business', { method: 'POST', body: JSON.stringify(businessModal.form) });
+                showToast('商家创建成功');
+            }
+            businessModal.show = false;
+            loadBusinesses();
+        };
+        
+        const deleteBusiness = async (b) => {
+            if (!confirm(`确定删除商家「${b.name}」？`)) return;
+            await api(`/business/${b.id}`, { method: 'DELETE' });
+            showToast('删除成功');
+            loadBusinesses();
+        };
+        
+        // ===== Inventory =====
+        const searchInventory = async () => {
+            const params = new URLSearchParams();
+            if (filters.business_id) params.set('business_id', filters.business_id);
+            if (filters.status) params.set('status', filters.status);
+            if (filters.keyword) params.set('keyword', filters.keyword);
+            if (filters.min_price != null) params.set('min_price', filters.min_price);
+            if (filters.max_price != null) params.set('max_price', filters.max_price);
+            params.set('page', filters.page);
+            params.set('page_size', filters.page_size);
+            
+            const res = await api(`/inventory/query?${params}`);
+            inventoryList.value = res.data?.items || [];
+            inventoryTotal.value = res.data?.total || 0;
+            inventoryTotalPages.value = res.data?.total_pages || 0;
+        };
+        
+        const resetFilters = () => {
+            Object.assign(filters, { business_id: '', status: '', keyword: '', min_price: null, max_price: null, page: 1 });
+            searchInventory();
+        };
+        
+        const openInventoryModal = (item = null) => {
+            if (item) {
+                inventoryModal.editing = true;
+                inventoryModal.editId = item.id;
+                inventoryModal.form = {
+                    business_id: item.business_id, product_name: item.product_name,
+                    sku: item.sku || '', quantity: item.quantity, unit_price: item.unit_price || 0, status: item.status,
+                };
+            } else {
+                inventoryModal.editing = false;
+                inventoryModal.editId = null;
+                inventoryModal.form = { business_id: '', product_name: '', sku: '', quantity: 0, unit_price: 0, status: '在库' };
+            }
+            inventoryModal.show = true;
+        };
+        
+        const saveInventory = async () => {
+            const f = inventoryModal.form;
+            if (!f.business_id || !f.product_name) return showToast('请填写必填项', 'error');
+            if (inventoryModal.editing) {
+                await api(`/inventory/${inventoryModal.editId}`, { method: 'PUT', body: JSON.stringify(f) });
+                showToast('库存更新成功');
+            } else {
+                await api('/inventory', { method: 'POST', body: JSON.stringify(f) });
+                showToast('库存创建成功');
+            }
+            inventoryModal.show = false;
+            searchInventory();
+        };
+        
+        const deleteInventory = async (item) => {
+            if (!confirm(`确定删除「${item.product_name}」？`)) return;
+            await api(`/inventory/${item.id}`, { method: 'DELETE' });
+            showToast('删除成功');
+            searchInventory();
+        };
+        
+        // ===== Stock In/Out =====
+        const openStockModal = (type, item) => {
+            stockModal.type = type;
+            stockModal.item = item;
+            stockModal.quantity = 1;
+            stockModal.remark = '';
+            stockModal.show = true;
+        };
+        
+        const doStock = async () => {
+            if (!stockModal.quantity || stockModal.quantity < 1) return showToast('请输入有效数量', 'error');
+            const endpoint = stockModal.type === 'in' ? '/inventory/stock-in' : '/inventory/stock-out';
+            await api(endpoint, {
+                method: 'POST',
+                body: JSON.stringify({
+                    inventory_id: stockModal.item.id,
+                    quantity: stockModal.quantity,
+                    remark: stockModal.remark,
+                }),
+            });
+            showToast(`${stockModal.type === 'in' ? '入库' : '出库'}成功`);
+            stockModal.show = false;
+            searchInventory();
+        };
+        
+        // ===== Transfer =====
+        const openTransferModal = (item) => {
+            transferModal.source = item;
+            transferModal.target_id = null;
+            transferModal.quantity = 1;
+            transferModal.show = true;
+        };
+        
+        const doTransfer = async () => {
+            if (!transferModal.target_id || !transferModal.quantity) return showToast('请填写完整', 'error');
+            await api('/inventory/transfer', {
+                method: 'POST',
+                body: JSON.stringify({
+                    source_id: transferModal.source.id,
+                    target_id: transferModal.target_id,
+                    quantity: transferModal.quantity,
+                }),
+            });
+            showToast('调拨成功');
+            transferModal.show = false;
+            searchInventory();
+        };
+        
+        // ===== Stats =====
+        const loadStats = async () => {
+            const res = await api('/inventory/stats');
+            stats.value = res.data || [];
+        };
+        
+        const loadLowStock = async () => {
+            const res = await api('/inventory/low-stock-alert?threshold=10');
+            lowStockItems.value = res.data || [];
+        };
+        
+        // ===== Logs =====
+        const loadLogs = async () => {
+            const res = await api('/inventory/logs?limit=100');
+            logs.value = res.data || [];
+        };
+        
+        // ===== Tab Watch =====
+        watch(currentTab, (tab) => {
+            if (!isLoggedIn.value) return;
+            if (tab === 'business') loadBusinesses();
+            if (tab === 'inventory') { loadBusinesses(); searchInventory(); }
+            if (tab === 'stats') { loadBusinesses(); loadStats(); loadLowStock(); }
+            if (tab === 'logs') loadLogs();
+        });
+        
+        // ===== Init：页面加载时检查登录态 =====
+        onMounted(() => {
+            if (isLoggedIn.value) {
+                loadBusinesses();
+            }
+        });
+        
+        return {
+            // 认证
+            isLoggedIn, currentUser, isRegisterMode, authLoading, loginForm,
+            switchToRegister, switchToLogin, submitAuth, logout,
+            // 主界面
+            tabs, currentTab, businesses, inventoryList, inventoryTotal, inventoryTotalPages,
+            stats, lowStockItems, logs, toast, filters,
+            businessModal, inventoryModal, stockModal, transferModal,
+            formatDate, statusBadge, logTypeLabel, showToast,
+            loadBusinesses, openBusinessModal, saveBusiness, deleteBusiness,
+            searchInventory, resetFilters, openInventoryModal, saveInventory, deleteInventory,
+            openStockModal, doStock, openTransferModal, doTransfer,
+            loadStats, loadLowStock, loadLogs,
+        };
+    }
+}).mount('#app');
+</script>
+</body>
+</html>

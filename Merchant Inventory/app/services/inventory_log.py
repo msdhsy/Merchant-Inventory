@@ -15,7 +15,6 @@ async def log_inventory_change(
     price: float | None = None,
     note: str | None = None,
 ) -> InventoryLogOut:
-    """记录库存变动日志"""
     log = await create_log(
         db,
         inventory_id=inventory_id,
@@ -35,7 +34,6 @@ async def get_inventory_logs(
     skip: int = 0,
     limit: int = 20,
 ) -> list[InventoryLogOut]:
-    """查询某库存记录的变动历史"""
     logs = await get_logs_by_inventory(db, inventory_id, skip=skip, limit=limit)
     return [InventoryLogOut.model_validate(log) for log in logs]
 
@@ -45,6 +43,5 @@ async def get_all_logs_service(
     skip: int = 0,
     limit: int = 50,
 ) -> list[InventoryLogOut]:
-    """查询全局日志"""
     logs = await get_all_logs(db, skip=skip, limit=limit)
     return [InventoryLogOut.model_validate(log) for log in logs]

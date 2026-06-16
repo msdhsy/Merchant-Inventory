@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import get_db
+from app.core.auth import get_current_user
+from app.models.user import User
 from app.schemas import Response, BusinessOut, BusinessCreate, BusinessUpdate
 from app.crud import (
     get_business,
@@ -15,7 +17,7 @@ from app.crud import (
 
 logger = logging.getLogger("app")
 
-router = APIRouter(prefix="/api/v1/business", tags=["商家管理"])
+router = APIRouter(prefix="/api/v1/business", tags=["商家管理"], dependencies=[Depends(get_current_user)])
 
 
 @router.get("", response_model=Response[list[BusinessOut]], summary="获取全部商家")

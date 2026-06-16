@@ -1,22 +1,20 @@
 """FastAPI 应用入口"""
 import logging
 import time
+from pathlib import Path
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.exceptions import RequestValidationError
-
 from app.core import init_db, engine
 from app.core.config import settings
 from app.core.logging_config import setup_logging
 from app.api import router
 
-# 初始化日志
 logger = setup_logging(debug=settings.DEBUG, level=settings.LOG_LEVEL)
-"""初始化日志信息"""
 
 @asynccontextmanager
-# 将异步生成器函数转换为异步上下文管理器。
 async def lifespan(app: FastAPI):
     logger.info(" 应用启动中...")
     await init_db()
@@ -35,9 +33,6 @@ app = FastAPI(
 )
 
 
-# ============================================================
-# 全局异常处理
-# ============================================================
 """异常处理器装饰器"""
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
@@ -66,9 +61,6 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     )
 
 
-# ============================================================
-# 中间件：请求日志，记录日志、认证、 CORS、计时等
-# ============================================================
 
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
@@ -77,17 +69,20 @@ async def log_requests(request: Request, call_next):
     response = await call_next(request)
     duration = time.time() - start
     logger.info(f"{request.method} {request.url.path} → {response.status_code} ({duration:.3f}s)")
-# {request.method}请求方法{request.url.path}请求路径 {response.status_code}响应码 {duration:.3f}s耗时
     return response
 
 
-# ============================================================
-# 路由
-# ============================================================
 
-@app.get("/", tags=["测试"])
-def test():
-    return {"message": f"{settings.PROJECT_NAME} 运行中"}
+STATIC_DIR = Path(__file__).parent / "static"
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+@app.get("/", tags=["前端"])
+async def serve_frontend():
+    """返回前端管理页面"""
+    html_path = STATIC_DIR / "index.html"
+    return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
+
 
 
 app.include_router(router)
